@@ -19,7 +19,9 @@ import {
 import { SectorGoogleMap, SectorMapPoint } from './SectorGoogleMap';
 import {
   deduplicateByKeys,
+  formatMongolianMonthLabel,
   matchesDistrictAndKhoroo,
+  matchesMonthFilter,
   matchesPaymentFilter,
   PropertyTypeFilter,
   scoreExactSearchMatch,
@@ -48,11 +50,13 @@ interface UnifiedLocationItem {
   contactPhone: string;
   phoneOperator: string;
   sourceUrl: string;
+  postedDate?: string;
 }
 
 interface LocationExplorerViewProps {
   districtFilter: string;
   khorooFilter: string;
+  monthFilter: string;
   paymentFilter: string;
   searchQuery: string;
   transactionFilter: TransactionFilter;
@@ -85,6 +89,7 @@ const OFFICE_FALLBACK_COORDS: Record<string, { lat: number; lng: number }> = {
 export const LocationExplorerView: React.FC<LocationExplorerViewProps> = ({
   districtFilter,
   khorooFilter,
+  monthFilter,
   paymentFilter,
   searchQuery,
   transactionFilter,
@@ -179,6 +184,7 @@ export const LocationExplorerView: React.FC<LocationExplorerViewProps> = ({
       contactPhone: r.contactPhone,
       phoneOperator: r.phoneOperator,
       sourceUrl: r.sourceUrl,
+      postedDate: r.postedDate,
     }));
 
     const parkings: UnifiedLocationItem[] = parkingListings.map((p) => ({
@@ -205,6 +211,7 @@ export const LocationExplorerView: React.FC<LocationExplorerViewProps> = ({
       contactPhone: p.contactPhone,
       phoneOperator: p.phoneOperator,
       sourceUrl: p.sourceUrl,
+      postedDate: p.postedDate,
     }));
 
     const realEstates: UnifiedLocationItem[] = realEstateListings.map((re) => ({
@@ -232,6 +239,7 @@ export const LocationExplorerView: React.FC<LocationExplorerViewProps> = ({
       contactPhone: re.contactPhone,
       phoneOperator: re.phoneOperator,
       sourceUrl: re.sourceUrl,
+      postedDate: re.postedDate,
     }));
 
     const vehicles: UnifiedLocationItem[] = vehicleListings.map((v) => ({
@@ -258,6 +266,7 @@ export const LocationExplorerView: React.FC<LocationExplorerViewProps> = ({
       contactPhone: v.contactPhone,
       phoneOperator: v.phoneOperator,
       sourceUrl: v.sourceUrl,
+      postedDate: v.postedDate,
     }));
 
     return deduplicateByKeys([...offices, ...res, ...parkings, ...realEstates, ...vehicles], (item) => [
@@ -266,10 +275,11 @@ export const LocationExplorerView: React.FC<LocationExplorerViewProps> = ({
     ]);
   }, [officeTowers, residentialListings, parkingListings, realEstateListings, vehicleListings]);
 
-  // Base items matching global searchQuery, paymentFilter, and propertyTypeFilter (used for District/Khoroo counts)
+  // Base items matching global searchQuery, paymentFilter, monthFilter, and propertyTypeFilter (used for District/Khoroo counts)
   const searchAndPaymentMatchedItems = useMemo(() => {
     const scored = allItems
       .map((item) => {
+        if (item.postedDate && !matchesMonthFilter(item.postedDate, monthFilter)) return null;
         if (sectorFilter !== 'Бүх салбар' && item.sector !== sectorFilter) return null;
         if (
           sectorFilter === 'Үл хөдлөх хөрөнгө' &&
@@ -306,7 +316,7 @@ export const LocationExplorerView: React.FC<LocationExplorerViewProps> = ({
       scored.sort((a, b) => b.score - a.score);
     }
     return scored.map((e) => e.item);
-  }, [allItems, sectorFilter, reSubCategory, transactionFilter, paymentFilter, searchQuery]);
+  }, [allItems, monthFilter, sectorFilter, reSubCategory, transactionFilter, paymentFilter, searchQuery]);
 
   const filteredItems = useMemo(() => {
     return searchAndPaymentMatchedItems.filter((item) =>
@@ -358,7 +368,7 @@ export const LocationExplorerView: React.FC<LocationExplorerViewProps> = ({
           <div className="text-xs font-mono tabular-nums bg-slate-800 px-3.5 py-2 rounded-lg border border-slate-700 shrink-0">
             Идэвхтэй:{' '}
             <strong className="text-amber-400">
-              {districtFilter} · {khorooFilter}
+              {districtFilter} · {khorooFilter} · {formatMongolianMonthLabel(monthFilter)}
             </strong>{' '}
             ({filteredItems.length} зар)
           </div>
@@ -639,7 +649,8 @@ export const LocationExplorerView: React.FC<LocationExplorerViewProps> = ({
       <section className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900">
-            Байршлаар Ангилсан Нэгдсэн Жагсаалт ({districtFilter} · {khorooFilter})
+            Байршлаар Ангилсан Нэгдсэн Жагсаалт ({districtFilter} · {khorooFilter} ·{' '}
+            {formatMongolianMonthLabel(monthFilter)})
           </h3>
         </div>
         <div className="overflow-x-auto">

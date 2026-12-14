@@ -47,8 +47,12 @@ import {
   downloadOfficeMarketPdfReport,
 } from './utils/pdfReportGenerator';
 import {
+  aggregateMonthlySnapshots,
   deduplicateByKeys,
+  extractAvailableMonths,
+  formatMongolianMonthLabel,
   matchesDistrictAndKhoroo,
+  matchesMonthFilter,
   matchesPaymentFilter,
   PropertyTypeFilter,
   scoreExactSearchMatch,
@@ -84,7 +88,15 @@ export default function App() {
       const saved = localStorage.getItem('ub_office_listings_v5');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const seedMap = new Map(INITIAL_VERIFIED_LISTINGS.map((item) => [item.id, item]));
+          return parsed.map((item: MarketListing) => {
+            const seed = seedMap.get(item.id);
+            return seed
+              ? { ...item, postedDate: seed.postedDate, phoneVerifiedAt: seed.phoneVerifiedAt }
+              : item;
+          });
+        }
       }
     } catch {
       // ignore storage errors
@@ -97,7 +109,13 @@ export default function App() {
       const saved = localStorage.getItem('ub_residential_listings_v1');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const seedMap = new Map(INITIAL_RESIDENTIAL_LISTINGS.map((item) => [item.id, item]));
+          return parsed.map((item: ResidentialListing) => {
+            const seed = seedMap.get(item.id);
+            return seed ? { ...item, postedDate: seed.postedDate } : item;
+          });
+        }
       }
     } catch {
       // ignore
@@ -110,7 +128,13 @@ export default function App() {
       const saved = localStorage.getItem('ub_parking_listings_v1');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const seedMap = new Map(INITIAL_PARKING_LISTINGS.map((item) => [item.id, item]));
+          return parsed.map((item: ParkingListing) => {
+            const seed = seedMap.get(item.id);
+            return seed ? { ...item, postedDate: seed.postedDate } : item;
+          });
+        }
       }
     } catch {
       // ignore
@@ -123,7 +147,13 @@ export default function App() {
       const saved = localStorage.getItem('ub_real_estate_listings_v1');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const seedMap = new Map(INITIAL_REAL_ESTATE_LISTINGS.map((item) => [item.id, item]));
+          return parsed.map((item: RealEstateListing) => {
+            const seed = seedMap.get(item.id);
+            return seed ? { ...item, postedDate: seed.postedDate } : item;
+          });
+        }
       }
     } catch {
       // ignore
@@ -136,7 +166,13 @@ export default function App() {
       const saved = localStorage.getItem('ub_vehicle_listings_v1');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const seedMap = new Map(INITIAL_VEHICLE_LISTINGS.map((item) => [item.id, item]));
+          return parsed.map((item: VehicleListing) => {
+            const seed = seedMap.get(item.id);
+            return seed ? { ...item, postedDate: seed.postedDate } : item;
+          });
+        }
       }
     } catch {
       // ignore
@@ -199,9 +235,10 @@ export default function App() {
     return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
   }, []);
 
-  // Cascading Location & Market Filters (Дүүрэг -> Хороо -> Хөрөнгө -> Арилжаа -> Төлбөр -> Хайлт)
+  // Cascading Location & Market Filters (Дүүрэг -> Хороо -> Хугацаа (Сар) -> Хөрөнгө -> Арилжаа -> Төлбөр -> Хайлт)
   const [districtFilter, setDistrictFilter] = useState<string>('Бүх дүүрэг');
   const [khorooFilter, setKhorooFilter] = useState<string>('Бүх хороо');
+  const [monthFilter, setMonthFilter] = useState<string>('all');
   const [propertyTypeFilter, setPropertyTypeFilter] = useState<PropertyTypeFilter>('all');
   const [reCategoryFilter, setReCategoryFilter] = useState<string>('all');
   const [transactionFilter, setTransactionFilter] = useState<TransactionFilter>('all');
@@ -258,7 +295,9 @@ export default function App() {
         if (!isMounted || !data?.success) return;
         setAutoSyncEnabled(Boolean(data.autoSyncEnabled));
         if (data.scheduleTime) setScheduleTime(data.scheduleTime);
-        if (data.lastAutoSyncAt) setLastSyncTime(data.lastAutoSyncAt);
+        if (data.lastSyncTimestamp || data.lastAutoSyncAt) {
+          setLastSyncTime(data.lastSyncTimestamp || data.lastAutoSyncAt);
+        }
         if (Array.isArray(data.snapshots) && data.snapshots.length > 0) {
           setDailySnapshots(data.snapshots);
           setSelectedSnapshotDate((prev) =>
@@ -267,11 +306,12 @@ export default function App() {
               : data.snapshots[0].date
           );
         }
-        if (data.todaySnapshot?.summaryText) {
-          setLiveSummaryText(data.todaySnapshot.summaryText);
+        const activeSnap = data.todaySnapshot || data.snapshots?.[0];
+        if (activeSnap?.summaryText) {
+          setLiveSummaryText(activeSnap.summaryText);
         }
-        if (Array.isArray(data.todaySnapshot?.sources) && data.todaySnapshot.sources.length > 0) {
-          setLiveSources(data.todaySnapshot.sources);
+        if (Array.isArray(activeSnap?.sources) && activeSnap.sources.length > 0) {
+          setLiveSources(activeSnap.sources);
         }
       } catch {
         // ignore transient network errors
@@ -286,9 +326,61 @@ export default function App() {
     };
   }, []);
 
-  // Filtered Towers (exact District & Khoroo, full payment terms, exact multi-token search, zero duplicates)
+  // Monthly Aggregations (Өдөр бүрийн таталтыг сар сараар нийлүүлэх)
+  const monthlyAggregations = useMemo(
+    () => aggregateMonthlySnapshots(dailySnapshots),
+    [dailySnapshots]
+  );
+
+  const availableMonths = useMemo(
+    () =>
+      extractAvailableMonths([
+        ...dailySnapshots.map((s) => s.date),
+        ...listings.map((l) => l.postedDate),
+        ...residentialListings.map((r) => r.postedDate),
+        ...parkingListings.map((p) => p.postedDate),
+        ...realEstateListings.map((re) => re.postedDate),
+        ...vehicleListings.map((v) => v.postedDate),
+      ]),
+    [
+      dailySnapshots,
+      listings,
+      residentialListings,
+      parkingListings,
+      realEstateListings,
+      vehicleListings,
+    ]
+  );
+
+  // Month-adjusted Office Towers (Applies monthly aggregated averages & latest remaining inventory when monthFilter is set)
+  const monthAdjustedTowers = useMemo(() => {
+    if (monthFilter === 'all') return towers;
+    const monthAgg = monthlyAggregations.find((m) => m.monthKey === monthFilter);
+    if (!monthAgg) return towers;
+    const metricMap = new Map(monthAgg.towerMetrics.map((tm) => [tm.towerId, tm]));
+
+    return towers.map((tower) => {
+      const tm = metricMap.get(tower.id);
+      if (!tm) return tower;
+      return {
+        ...tower,
+        comparisonPriceMlnMnt: tm.avgComparisonPriceMlnMnt,
+        salePriceMinMlnMnt: tm.minSalePriceMlnMnt,
+        salePriceMaxMlnMnt: tm.maxSalePriceMlnMnt,
+        leaseAvgPriceMnt: tm.avgLeasePriceMnt,
+        inventory: {
+          ...tower.inventory,
+          remainingSaleAreaSqm: tm.latestRemainingSaleAreaSqm,
+          remainingLeaseAreaSqm: tm.latestRemainingLeaseAreaSqm,
+          occupancyRateAvgPct: tm.avgOccupancyPct,
+        },
+      };
+    });
+  }, [towers, monthFilter, monthlyAggregations]);
+
+  // Filtered Towers (exact District & Khoroo, monthly benchmarks, full payment terms, exact multi-token search, zero duplicates)
   const filteredTowers = useMemo(() => {
-    const deduped = deduplicateByKeys(towers, (t) => [
+    const deduped = deduplicateByKeys(monthAdjustedTowers, (t) => [
       `id:${t.id}`,
       `name:${t.name}`,
     ]);
@@ -331,9 +423,9 @@ export default function App() {
       scored.sort((a, b) => b.score - a.score);
     }
     return scored.map((entry) => entry.tower);
-  }, [towers, districtFilter, khorooFilter, zoneFilter, paymentFilter, searchQuery]);
+  }, [monthAdjustedTowers, districtFilter, khorooFilter, zoneFilter, paymentFilter, searchQuery]);
 
-  // Filtered Listings (exact District & Khoroo, full payment terms, exact multi-token search, zero duplicates)
+  // Filtered Listings (exact District & Khoroo, month filter, full payment terms, exact multi-token search, zero duplicates)
   const filteredListings = useMemo(() => {
     const deduped = deduplicateByKeys(listings, (lst) => [
       `id:${lst.id}`,
@@ -343,6 +435,9 @@ export default function App() {
     const scored = deduped
       .map((lst) => {
         if (!matchesDistrictAndKhoroo(lst.district, lst.khoroo, districtFilter, khorooFilter)) {
+          return null;
+        }
+        if (!matchesMonthFilter(lst.postedDate, monthFilter)) {
           return null;
         }
         if (zoneFilter !== 'Бүх бүсчлэл' && lst.zone !== zoneFilter) {
@@ -371,7 +466,7 @@ export default function App() {
       scored.sort((a, b) => b.score - a.score);
     }
     return scored.map((entry) => entry.lst);
-  }, [listings, districtFilter, khorooFilter, zoneFilter, paymentFilter, searchQuery]);
+  }, [listings, districtFilter, khorooFilter, monthFilter, zoneFilter, paymentFilter, searchQuery]);
 
   // Deduplicated & exact-filtered multi-sector datasets (used for cross-menu counts & accurate exports)
   const filteredResidentialGlobal = useMemo(() => {
@@ -381,6 +476,9 @@ export default function App() {
     ]);
     return deduped.filter((item) => {
       if (!matchesDistrictAndKhoroo(item.district, item.khoroo, districtFilter, khorooFilter)) {
+        return false;
+      }
+      if (!matchesMonthFilter(item.postedDate, monthFilter)) {
         return false;
       }
       if (transactionFilter !== 'all' && item.transactionType !== transactionFilter) {
@@ -402,7 +500,7 @@ export default function App() {
         }) > 0
       );
     });
-  }, [residentialListings, districtFilter, khorooFilter, transactionFilter, paymentFilter, searchQuery]);
+  }, [residentialListings, districtFilter, khorooFilter, monthFilter, transactionFilter, paymentFilter, searchQuery]);
 
   const filteredParkingGlobal = useMemo(() => {
     const deduped = deduplicateByKeys(parkingListings, (item) => [
@@ -411,6 +509,9 @@ export default function App() {
     ]);
     return deduped.filter((item) => {
       if (!matchesDistrictAndKhoroo(item.district, item.khoroo, districtFilter, khorooFilter)) {
+        return false;
+      }
+      if (!matchesMonthFilter(item.postedDate, monthFilter)) {
         return false;
       }
       if (transactionFilter !== 'all' && item.transactionType !== transactionFilter) {
@@ -432,7 +533,7 @@ export default function App() {
         }) > 0
       );
     });
-  }, [parkingListings, districtFilter, khorooFilter, transactionFilter, paymentFilter, searchQuery]);
+  }, [parkingListings, districtFilter, khorooFilter, monthFilter, transactionFilter, paymentFilter, searchQuery]);
 
   const filteredRealEstateGlobal = useMemo(() => {
     const deduped = deduplicateByKeys(realEstateListings, (item) => [
@@ -441,6 +542,9 @@ export default function App() {
     ]);
     return deduped.filter((item) => {
       if (!matchesDistrictAndKhoroo(item.district, item.khoroo, districtFilter, khorooFilter)) {
+        return false;
+      }
+      if (!matchesMonthFilter(item.postedDate, monthFilter)) {
         return false;
       }
       if (reCategoryFilter !== 'all' && item.category !== reCategoryFilter) {
@@ -465,7 +569,7 @@ export default function App() {
         }) > 0
       );
     });
-  }, [realEstateListings, districtFilter, khorooFilter, reCategoryFilter, transactionFilter, paymentFilter, searchQuery]);
+  }, [realEstateListings, districtFilter, khorooFilter, monthFilter, reCategoryFilter, transactionFilter, paymentFilter, searchQuery]);
 
   const filteredVehiclesGlobal = useMemo(() => {
     const deduped = deduplicateByKeys(vehicleListings, (item) => [
@@ -474,6 +578,9 @@ export default function App() {
     ]);
     return deduped.filter((item) => {
       if (!matchesDistrictAndKhoroo(item.district, item.khoroo, districtFilter, khorooFilter)) {
+        return false;
+      }
+      if (!matchesMonthFilter(item.postedDate, monthFilter)) {
         return false;
       }
       if (transactionFilter !== 'all' && item.transactionType !== transactionFilter) {
@@ -495,7 +602,7 @@ export default function App() {
         }) > 0
       );
     });
-  }, [vehicleListings, districtFilter, khorooFilter, transactionFilter, paymentFilter, searchQuery]);
+  }, [vehicleListings, districtFilter, khorooFilter, monthFilter, transactionFilter, paymentFilter, searchQuery]);
 
   // Unified Cross-Type Name Search Results (searches across ALL 5 sectors simultaneously when searchQuery is active)
   interface CrossTypeSearchHit {
@@ -522,7 +629,7 @@ export default function App() {
 
     const hits: CrossTypeSearchHit[] = [];
 
-    deduplicateByKeys(towers, (t) => [`id:${t.id}`, `name:${t.name}`]).forEach((t) => {
+    deduplicateByKeys(monthAdjustedTowers, (t) => [`id:${t.id}`, `name:${t.name}`]).forEach((t) => {
       if (!matchesDistrictAndKhoroo(t.district, t.khoroo, districtFilter, khorooFilter)) return;
       if (
         !matchesPaymentFilter([], paymentFilter, {
@@ -573,6 +680,7 @@ export default function App() {
       `sig:${r.adCode}|${r.transactionType}|${r.areaSqm}|${r.contactPhone}|${r.title}`,
     ]).forEach((r) => {
       if (!matchesDistrictAndKhoroo(r.district, r.khoroo, districtFilter, khorooFilter)) return;
+      if (!matchesMonthFilter(r.postedDate, monthFilter)) return;
       if (transactionFilter !== 'all' && r.transactionType !== transactionFilter) return;
       if (
         !matchesPaymentFilter(r.paymentTags, paymentFilter, {
@@ -617,6 +725,7 @@ export default function App() {
       `sig:${p.adCode}|${p.transactionType}|${p.areaSqm}|${p.contactPhone}|${p.title}`,
     ]).forEach((p) => {
       if (!matchesDistrictAndKhoroo(p.district, p.khoroo, districtFilter, khorooFilter)) return;
+      if (!matchesMonthFilter(p.postedDate, monthFilter)) return;
       if (transactionFilter !== 'all' && p.transactionType !== transactionFilter) return;
       if (
         !matchesPaymentFilter(p.paymentTags, paymentFilter, {
@@ -659,6 +768,7 @@ export default function App() {
       `sig:${re.adCode}|${re.transactionType}|${re.areaSqm}|${re.contactPhone}|${re.title}`,
     ]).forEach((re) => {
       if (!matchesDistrictAndKhoroo(re.district, re.khoroo, districtFilter, khorooFilter)) return;
+      if (!matchesMonthFilter(re.postedDate, monthFilter)) return;
       if (transactionFilter !== 'all' && re.transactionType !== transactionFilter) return;
       if (
         !matchesPaymentFilter(re.paymentTags, paymentFilter, {
@@ -701,6 +811,7 @@ export default function App() {
       `sig:${v.adCode}|${v.transactionType}|${v.make}|${v.model}|${v.year}|${v.contactPhone}`,
     ]).forEach((v) => {
       if (!matchesDistrictAndKhoroo(v.district, v.khoroo, districtFilter, khorooFilter)) return;
+      if (!matchesMonthFilter(v.postedDate, monthFilter)) return;
       if (transactionFilter !== 'all' && v.transactionType !== transactionFilter) return;
       if (
         !matchesPaymentFilter(v.paymentTags, paymentFilter, {
@@ -742,13 +853,14 @@ export default function App() {
     return hits;
   }, [
     searchQuery,
-    towers,
+    monthAdjustedTowers,
     residentialListings,
     parkingListings,
     realEstateListings,
     vehicleListings,
     districtFilter,
     khorooFilter,
+    monthFilter,
     transactionFilter,
     paymentFilter,
   ]);
@@ -756,6 +868,7 @@ export default function App() {
   const hasActiveFilterOrSearch =
     districtFilter !== 'Бүх дүүрэг' ||
     khorooFilter !== 'Бүх хороо' ||
+    monthFilter !== 'all' ||
     propertyTypeFilter !== 'all' ||
     reCategoryFilter !== 'all' ||
     transactionFilter !== 'all' ||
@@ -770,41 +883,44 @@ export default function App() {
     nextPayment: string,
     nextQuery: string,
     nextReCat: string,
-    nextTx: TransactionFilter = transactionFilter
+    nextTx: TransactionFilter = transactionFilter,
+    nextMonth: string = monthFilter
   ) => {
-    const officeMatches = deduplicateByKeys(towers, (t) => [`id:${t.id}`, `name:${t.name}`]).filter(
-      (tower) => {
-        if (!matchesDistrictAndKhoroo(tower.district, tower.khoroo, nextDistrict, nextKhoroo)) {
-          return false;
-        }
-        if (
-          !matchesPaymentFilter([], nextPayment, {
-            bankLoanAvailable: tower.paymentTerms.bankLoanAvailable,
-            installmentAvailable: tower.paymentTerms.installmentAvailable,
-            barterAllowed: tower.paymentTerms.barterAllowed,
-            summaryText: `${tower.paymentTerms.installmentDetails} ${tower.detailedDescription}`,
-          })
-        ) {
-          return false;
-        }
-        return (
-          scoreExactSearchMatch(nextQuery, {
-            primaryTitles: [tower.name, tower.nameMn],
-            locations: [tower.district, tower.khoroo, tower.zone, tower.proximityToSbd1Khoroo],
-            codesAndPhones: [
-              tower.exactSaleAdCode || '',
-              tower.exactLeaseAdCode || '',
-              ...tower.contacts.map((c) => c.phone),
-            ],
-            metaTags: [tower.grade, 'Оффис'],
-          }) > 0
-        );
+    const officeMatches = deduplicateByKeys(monthAdjustedTowers, (t) => [
+      `id:${t.id}`,
+      `name:${t.name}`,
+    ]).filter((tower) => {
+      if (!matchesDistrictAndKhoroo(tower.district, tower.khoroo, nextDistrict, nextKhoroo)) {
+        return false;
       }
-    );
+      if (
+        !matchesPaymentFilter([], nextPayment, {
+          bankLoanAvailable: tower.paymentTerms.bankLoanAvailable,
+          installmentAvailable: tower.paymentTerms.installmentAvailable,
+          barterAllowed: tower.paymentTerms.barterAllowed,
+          summaryText: `${tower.paymentTerms.installmentDetails} ${tower.detailedDescription}`,
+        })
+      ) {
+        return false;
+      }
+      return (
+        scoreExactSearchMatch(nextQuery, {
+          primaryTitles: [tower.name, tower.nameMn],
+          locations: [tower.district, tower.khoroo, tower.zone, tower.proximityToSbd1Khoroo],
+          codesAndPhones: [
+            tower.exactSaleAdCode || '',
+            tower.exactLeaseAdCode || '',
+            ...tower.contacts.map((c) => c.phone),
+          ],
+          metaTags: [tower.grade, 'Оффис'],
+        }) > 0
+      );
+    });
 
     const resMatches = deduplicateByKeys(residentialListings, (r) => [`id:${r.id}`]).filter(
       (item) =>
         matchesDistrictAndKhoroo(item.district, item.khoroo, nextDistrict, nextKhoroo) &&
+        matchesMonthFilter(item.postedDate, nextMonth) &&
         (nextTx === 'all' || item.transactionType === nextTx) &&
         matchesPaymentFilter(item.paymentTags, nextPayment, {
           summaryText: item.paymentConditionSummary,
@@ -820,6 +936,7 @@ export default function App() {
     const parkMatches = deduplicateByKeys(parkingListings, (p) => [`id:${p.id}`]).filter(
       (item) =>
         matchesDistrictAndKhoroo(item.district, item.khoroo, nextDistrict, nextKhoroo) &&
+        matchesMonthFilter(item.postedDate, nextMonth) &&
         (nextTx === 'all' || item.transactionType === nextTx) &&
         matchesPaymentFilter(item.paymentTags, nextPayment, {
           summaryText: item.paymentConditionSummary,
@@ -835,6 +952,7 @@ export default function App() {
     const reMatches = deduplicateByKeys(realEstateListings, (r) => [`id:${r.id}`]).filter(
       (item) =>
         matchesDistrictAndKhoroo(item.district, item.khoroo, nextDistrict, nextKhoroo) &&
+        matchesMonthFilter(item.postedDate, nextMonth) &&
         (nextReCat === 'all' || item.category === nextReCat) &&
         (nextTx === 'all' || item.transactionType === nextTx) &&
         matchesPaymentFilter(item.paymentTags, nextPayment, {
@@ -851,6 +969,7 @@ export default function App() {
     const vehMatches = deduplicateByKeys(vehicleListings, (v) => [`id:${v.id}`]).filter(
       (item) =>
         matchesDistrictAndKhoroo(item.district, item.khoroo, nextDistrict, nextKhoroo) &&
+        matchesMonthFilter(item.postedDate, nextMonth) &&
         (nextTx === 'all' || item.transactionType === nextTx) &&
         matchesPaymentFilter(item.paymentTags, nextPayment, {
           summaryText: item.paymentConditionSummary,
@@ -872,7 +991,8 @@ export default function App() {
     nextPayment: string,
     nextQuery: string,
     preferLocationsOnMulti = false,
-    nextTx: TransactionFilter = transactionFilter
+    nextTx: TransactionFilter = transactionFilter,
+    nextMonth: string = monthFilter
   ) => {
     if (activeSector === 'locations') return;
     const { officeMatches, resMatches, parkMatches, reMatches, vehMatches } = evaluateSectorCounts(
@@ -881,7 +1001,8 @@ export default function App() {
       nextPayment,
       nextQuery,
       'all',
-      nextTx
+      nextTx,
+      nextMonth
     );
 
     const countMap: Record<'office' | 'residential' | 'parking' | 'real-estate' | 'vehicles', number> = {
@@ -1023,9 +1144,29 @@ export default function App() {
     }
   };
 
+  const handleMonthChange = (nextMonth: string) => {
+    setMonthFilter(nextMonth);
+    if (nextMonth !== 'all') {
+      const matchingSnap = dailySnapshots.find((s) => s.date.startsWith(nextMonth));
+      if (matchingSnap) {
+        setSelectedSnapshotDate(matchingSnap.date);
+      }
+    }
+    syncSectorIfEmpty(
+      districtFilter,
+      khorooFilter,
+      paymentFilter,
+      searchQuery,
+      false,
+      transactionFilter,
+      nextMonth
+    );
+  };
+
   const handleResetFilters = () => {
     setDistrictFilter('Бүх дүүрэг');
     setKhorooFilter('Бүх хороо');
+    setMonthFilter('all');
     setPropertyTypeFilter('all');
     setReCategoryFilter('all');
     setTransactionFilter('all');
@@ -1058,7 +1199,7 @@ export default function App() {
     );
 
     // Dedicated Downtown (СБД 1-р хороо & Чингэлтэй дүүрэг) Office Average Price
-    const downtownTowers = towers.filter(
+    const downtownTowers = monthAdjustedTowers.filter(
       (t) => t.district === 'Сүхбаатар дүүрэг' || t.district === 'Чингэлтэй дүүрэг'
     );
     const dtCount = downtownTowers.length || 1;
@@ -1072,12 +1213,12 @@ export default function App() {
       downtownTowers.reduce((acc, t) => acc + t.leaseAvgPriceMnt, 0) / dtCount
     );
 
-    const pureOfficeSaleListings = listings.filter(
+    const pureOfficeSaleListings = filteredListings.filter(
       (l) =>
         l.transactionType === 'Худалдах' &&
         (l.spaceType || 'Оффисын талбай') === 'Оффисын талбай'
     );
-    const serviceSaleListings = listings.filter(
+    const serviceSaleListings = filteredListings.filter(
       (l) => l.transactionType === 'Худалдах' && l.spaceType === 'Үйлчилгээний талбай'
     );
     const pureOfficeSaleAvgMln =
@@ -1108,7 +1249,7 @@ export default function App() {
       pureOfficeSaleAvgMln,
       serviceSaleAvgMln,
     };
-  }, [filteredTowers, towers, listings]);
+  }, [filteredTowers, monthAdjustedTowers, filteredListings]);
 
   const handleTriggerLiveRefresh = async () => {
     setIsRefreshing(true);
@@ -1337,12 +1478,13 @@ export default function App() {
     );
   };
 
-  // CSV Export Handler (Supports Active Sector + District/Khoroo Filters)
+  // CSV Export Handler (Supports Active Sector + District/Khoroo + Month Filters)
   const handleDownloadCsvReport = () => {
     const today = new Date().toISOString().slice(0, 10);
+    const monthSuffix = monthFilter === 'all' ? 'AllMonths' : monthFilter;
     let headers: string[] = [];
     let rows: Array<Array<string | number>> = [];
-    let filename = `UB_Market_Survey_${activeSector}_${today}.csv`;
+    let filename = `UB_Market_Survey_${activeSector}_${monthSuffix}_${today}.csv`;
 
     if (activeSector === 'office') {
       headers = [
@@ -1375,7 +1517,7 @@ export default function App() {
         `"${t.contacts.map((c) => c.phone).join(', ')}"`,
         `"${t.detailedDescription.replace(/"/g, '""')}"`,
       ]);
-      filename = `UB_Office_Market_Survey_${today}.csv`;
+      filename = `UB_Office_Market_Survey_${monthSuffix}_${today}.csv`;
     } else if (activeSector === 'residential') {
       headers = ['Дүүрэг', 'Хороо', 'Ангилал', 'Өрөө', 'Хотхон ба Гарчиг', 'Талбай (м2)', 'Үнэ', 'Төлбөрийн нөхцөл', 'Баталгаажсан утас'];
       rows = filteredResidentialGlobal.map((r) => [
@@ -1498,17 +1640,18 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  // PDF Export Handler (Supports Active Sector + All Active Filters & Exact Search)
+  // PDF Export Handler (Supports Active Sector + All Active Filters & Monthly Aggregation)
   const handleDownloadPdfReport = async () => {
     if (isGeneratingPdf) return;
     setIsGeneratingPdf(true);
+    const monthLabel = formatMongolianMonthLabel(monthFilter);
     try {
       if (activeSector === 'office') {
         await downloadOfficeMarketPdfReport({
           towers: filteredTowers,
           listings: filteredListings,
           lastSyncTime,
-          districtFilter: `${districtFilter} · ${khorooFilter}`,
+          districtFilter: `${districtFilter} · ${khorooFilter} · ${monthLabel}`,
         });
       } else if (activeSector === 'residential') {
         const rows = filteredResidentialGlobal.map((r) => ({
@@ -1524,7 +1667,7 @@ export default function App() {
         }));
         downloadGenericSectorPdfReport({
           reportTitle: 'Орон Сууцны Худалдах & Түрээслэх Зах Зээлийн Судалгаа (PDF)',
-          subtitle: `Шүүлтүүр: ${districtFilter} · ${khorooFilter} · Шинэчлэгдсэн: ${lastSyncTime}`,
+          subtitle: `Шүүлтүүр: ${districtFilter} · ${khorooFilter} · Хугацаа: ${monthLabel} · Шинэчлэгдсэн: ${lastSyncTime}`,
           filePrefix: 'UB_Residential_Survey',
           rows,
         });
@@ -1542,7 +1685,7 @@ export default function App() {
         }));
         downloadGenericSectorPdfReport({
           reportTitle: 'Дулаан Зогсоол & Гаражийн Зах Зээлийн Судалгаа (PDF)',
-          subtitle: `Шүүлтүүр: ${districtFilter} · ${khorooFilter} · Шинэчлэгдсэн: ${lastSyncTime}`,
+          subtitle: `Шүүлтүүр: ${districtFilter} · ${khorooFilter} · Хугацаа: ${monthLabel} · Шинэчлэгдсэн: ${lastSyncTime}`,
           filePrefix: 'UB_Parking_Market_Survey',
           rows,
         });
@@ -1560,7 +1703,7 @@ export default function App() {
         }));
         downloadGenericSectorPdfReport({
           reportTitle: 'Үл Хөдлөх Хөрөнгийн Зах Зээлийн Судалгаа (PDF)',
-          subtitle: `Шүүлтүүр: ${districtFilter} · ${khorooFilter} · Шинэчлэгдсэн: ${lastSyncTime}`,
+          subtitle: `Шүүлтүүр: ${districtFilter} · ${khorooFilter} · Хугацаа: ${monthLabel} · Шинэчлэгдсэн: ${lastSyncTime}`,
           filePrefix: 'UB_RealEstate_Survey',
           rows,
         });
@@ -1578,7 +1721,7 @@ export default function App() {
         }));
         downloadGenericSectorPdfReport({
           reportTitle: 'Автомашины Зах Зээл & Лизингийн Судалгаа (PDF)',
-          subtitle: `Шүүлтүүр: ${districtFilter} · ${khorooFilter} · Шинэчлэгдсэн: ${lastSyncTime}`,
+          subtitle: `Шүүлтүүр: ${districtFilter} · ${khorooFilter} · Хугацаа: ${monthLabel} · Шинэчлэгдсэн: ${lastSyncTime}`,
           filePrefix: 'UB_Vehicle_Market_Survey',
           rows,
         });
@@ -1630,7 +1773,7 @@ export default function App() {
         ];
         downloadGenericSectorPdfReport({
           reportTitle: `Байршлаар Ангилсан Нэгдсэн Судалгаа (${districtFilter} · ${khorooFilter})`,
-          subtitle: `Улаанбаатар хотын дүүрэг, хорооны нэгдсэн тайлан · ${lastSyncTime}`,
+          subtitle: `Улаанбаатар хотын дүүрэг, хорооны нэгдсэн тайлан · Хугацаа: ${monthLabel} · ${lastSyncTime}`,
           filePrefix: 'UB_Location_Market_Survey',
           rows,
         });
@@ -1754,10 +1897,10 @@ export default function App() {
 
       {/* Main Content Container (1440px max-w) */}
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {/* Streamlined Unified Filter Panel (УБ 9 дүүрэг · 204 хороо · Хөрөнгө · Арилжаа · Шууд Unegui.mn таталт) */}
+        {/* Streamlined Unified Filter Panel (УБ 9 дүүрэг · 204 хороо · Хугацаа (Сар) · Хөрөнгө · Арилжаа · Шууд Unegui.mn таталт) */}
         <section className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-            <div className="lg:col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3 items-end">
+            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Дүүрэг (УБ 9 дүүрэг)
               </label>
@@ -1775,7 +1918,7 @@ export default function App() {
               </select>
             </div>
 
-            <div className="lg:col-span-2">
+            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Хороо ({availableKhoroos.length} хороо)
               </label>
@@ -1793,7 +1936,31 @@ export default function App() {
               </select>
             </div>
 
-            <div className="lg:col-span-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Хугацаа (Сараар нийлүүлэх)
+              </label>
+              <select
+                value={monthFilter}
+                onChange={(e) => handleMonthChange(e.target.value)}
+                className="w-full px-3 py-2 text-xs font-medium bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="all">
+                  Бүх сар (Нийт · {dailySnapshots.length} өдөр)
+                </option>
+                {availableMonths.map((mKey) => {
+                  const agg = monthlyAggregations.find((m) => m.monthKey === mKey);
+                  return (
+                    <option key={mKey} value={mKey}>
+                      {formatMongolianMonthLabel(mKey)}
+                      {agg ? ` (${agg.daysCount} өдөр)` : ''}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Хөрөнгө / Зарын төрөл
               </label>
@@ -1821,7 +1988,7 @@ export default function App() {
               </select>
             </div>
 
-            <div className="lg:col-span-2">
+            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Арилжааны төрөл
               </label>
@@ -1836,7 +2003,7 @@ export default function App() {
               </select>
             </div>
 
-            <div className="lg:col-span-2">
+            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Төлбөрийн нөхцөл
               </label>
@@ -1853,7 +2020,7 @@ export default function App() {
               </select>
             </div>
 
-            <div className="lg:col-span-2">
+            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Нэр / Түлхүүр үг / Утас
               </label>
@@ -2321,7 +2488,7 @@ export default function App() {
           )}
         </section>
 
-        {/* Automatic Day-by-Day (Өдөр өдрөөр) Sync & Historical Snapshot Selector */}
+        {/* Automatic Day-by-Day (Өдөр өдрөөр) Sync & Monthly Aggregation Panel */}
         <DailyAutoSyncPanel
           autoSyncEnabled={autoSyncEnabled}
           scheduleTime={scheduleTime}
@@ -2329,6 +2496,8 @@ export default function App() {
           snapshots={dailySnapshots}
           selectedDate={selectedSnapshotDate}
           onSelectDate={setSelectedSnapshotDate}
+          selectedMonth={monthFilter}
+          onSelectMonth={handleMonthChange}
           onUpdateSchedule={handleUpdateSchedule}
           onTriggerImmediateSync={handleTriggerLiveRefresh}
           isRefreshing={isRefreshing}
@@ -3013,6 +3182,7 @@ export default function App() {
             sector={activeSector}
             districtFilter={districtFilter}
             khorooFilter={khorooFilter}
+            monthFilter={monthFilter}
             paymentFilter={paymentFilter}
             searchQuery={searchQuery}
             transactionFilter={transactionFilter}
@@ -3065,6 +3235,7 @@ export default function App() {
           <LocationExplorerView
             districtFilter={districtFilter}
             khorooFilter={khorooFilter}
+            monthFilter={monthFilter}
             paymentFilter={paymentFilter}
             searchQuery={searchQuery}
             transactionFilter={transactionFilter}
@@ -3079,7 +3250,7 @@ export default function App() {
             onChangeKhoroo={handleKhorooChange}
             onFetchUneguiLive={handleFetchUneguiLive}
             isFetchingUnegui={isFetchingUnegui}
-            officeTowers={towers}
+            officeTowers={monthAdjustedTowers}
             residentialListings={residentialListings}
             parkingListings={parkingListings}
             realEstateListings={realEstateListings}

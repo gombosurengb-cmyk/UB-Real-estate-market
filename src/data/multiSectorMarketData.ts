@@ -276,7 +276,7 @@ export const INITIAL_RESIDENTIAL_LISTINGS: ResidentialListing[] = [
     phoneOperator: 'Мобиком',
     contactName: 'Борлуулалтын алба',
     sourceUrl: 'https://www.unegui.mn/l-hdlh/l-hdlh-zarna/oron-suuts-zarna/',
-    postedDate: '2026-12-02',
+    postedDate: '2026-11-04',
   },
   {
     id: 'res-hud-15',
@@ -414,7 +414,7 @@ export const INITIAL_RESIDENTIAL_LISTINGS: ResidentialListing[] = [
     phoneOperator: 'Мобиком',
     contactName: 'ЧД Түрээс',
     sourceUrl: 'https://www.unegui.mn/l-hdlh/l-hdlh-treesllne/oron-suuts/',
-    postedDate: '2026-12-02',
+    postedDate: '2026-11-03',
   },
   {
     id: 'res-bgd-25',
@@ -597,7 +597,7 @@ export const INITIAL_REAL_ESTATE_LISTINGS: RealEstateListing[] = [
     phoneOperator: 'Мобиком',
     contactName: 'Талбай эзэмшигч',
     sourceUrl: 'https://www.unegui.mn/l-hdlh/l-hdlh-treesllne/hudldaa-jlchlgeenij-talbaj/',
-    postedDate: '2026-12-02',
+    postedDate: '2026-11-04',
   },
   {
     id: 're-chd-5',
@@ -641,7 +641,7 @@ export const INITIAL_REAL_ESTATE_LISTINGS: RealEstateListing[] = [
     phoneOperator: 'Мобиком',
     contactName: 'Баянгол Объект',
     sourceUrl: 'https://www.unegui.mn/l-hdlh/l-hdlh-zarna/aguulah-garaj/',
-    postedDate: '2026-12-02',
+    postedDate: '2026-11-03',
   },
   {
     id: 're-shd-32',
@@ -791,7 +791,7 @@ export const INITIAL_VEHICLE_LISTINGS: VehicleListing[] = [
     phoneOperator: 'Мобиком',
     contactName: 'Өгөөмөр Авто Ченж',
     sourceUrl: 'https://www.unegui.mn/avto-mashin/-avtomashin-zarna/toyota-prius/',
-    postedDate: '2026-12-02',
+    postedDate: '2026-11-04',
   },
   {
     id: 'veh-shd-20',
@@ -901,7 +901,7 @@ export const INITIAL_VEHICLE_LISTINGS: VehicleListing[] = [
     phoneOperator: 'Юнител',
     contactName: 'Корпорацийн Авто Түрээс',
     sourceUrl: 'https://www.unegui.mn/avto-mashin/mashin-treesluulne/',
-    postedDate: '2026-12-02',
+    postedDate: '2026-11-03',
   },
   {
     id: 'veh-bnd-3',
@@ -1041,7 +1041,7 @@ export const INITIAL_PARKING_LISTINGS: ParkingListing[] = [
     phoneOperator: 'Мобиком',
     contactName: 'Crystal Зогсоол',
     sourceUrl: 'https://www.unegui.mn/l-hdlh/l-hdlh-treesllne/garaj/',
-    postedDate: '2026-12-13',
+    postedDate: '2026-11-04',
   },
   {
     id: 'park-narnii-25',
@@ -1063,7 +1063,7 @@ export const INITIAL_PARKING_LISTINGS: ParkingListing[] = [
     phoneOperator: 'Жи-Мобайл / Юнител',
     contactName: 'Нарны хороолол Зууч',
     sourceUrl: 'https://www.unegui.mn/l-hdlh/l-hdlh-zarna/garaj/',
-    postedDate: '2026-12-13',
+    postedDate: '2026-11-03',
   },
   {
     id: 'park-chd-4',

@@ -51,6 +51,194 @@ interface SchedulerState {
 
 const DEFAULT_SNAPSHOTS: DailyMarketSnapshot[] = [
   {
+    date: '2026-12-13',
+    syncedAt: '2026-12-13 09:00',
+    triggerType: 'Автомат хуваарь',
+    avgSalePriceMlnMnt: 13.42,
+    avgLeasePriceMnt: 92100,
+    totalRemainingSaleSqm: 5890,
+    totalRemainingLeaseSqm: 3020,
+    activeListingsCount: 16,
+    summaryText:
+      '2026-12-13 өдрийн автомат шинэчлэлт: Minister Tower харьцуулалтын үнэ 15.2 сая ₮/м² (14.5–15.9 сая ₮/м², TDB 1.3%–1.4% зээл), B2 дулаан зогсоол 135 сая ₮. Meru Tower 11.8 сая ₮/м², ICC Tower 14.8 сая ₮/м², Ayud Tower 13.5 сая ₮/м².',
+    sources: [
+      {
+        title: 'Unegui.mn — Оффис худалдах зарууд',
+        uri: 'https://www.unegui.mn/l-hdlh/l-hdlh-zarna/offis/',
+      },
+      {
+        title: 'Unegui.mn — Оффис түрээслэх зарууд',
+        uri: 'https://www.unegui.mn/l-hdlh/l-hdlh-treesllne/offis/',
+      },
+    ],
+    towerMetrics: [
+      {
+        towerId: 'minister-tower',
+        towerName: 'Minister Tower',
+        comparisonPriceMlnMnt: 15.2,
+        salePriceMinMlnMnt: 14.5,
+        salePriceMaxMlnMnt: 15.9,
+        leaseAvgPriceMnt: 108000,
+        remainingSaleAreaSqm: 640,
+        remainingLeaseAreaSqm: 320,
+        occupancyAvgPct: 94,
+        dailyChangeNote: '12-р сард 40 м² захиалга нэмэгдэж үлдэгдэл 640 м² болсон',
+      },
+      {
+        towerId: 'meru-tower',
+        towerName: 'Meru Tower',
+        comparisonPriceMlnMnt: 11.8,
+        salePriceMinMlnMnt: 11.0,
+        salePriceMaxMlnMnt: 12.8,
+        leaseAvgPriceMnt: 85000,
+        remainingSaleAreaSqm: 515,
+        remainingLeaseAreaSqm: 390,
+        occupancyAvgPct: 91,
+        dailyChangeNote: '121 м² дуплекс оффисын зар идэвхтэй',
+      },
+      {
+        towerId: 'icc-tower',
+        towerName: 'ICC Tower',
+        comparisonPriceMlnMnt: 14.8,
+        salePriceMinMlnMnt: 13.8,
+        salePriceMaxMlnMnt: 15.5,
+        leaseAvgPriceMnt: 105000,
+        remainingSaleAreaSqm: 1060,
+        remainingLeaseAreaSqm: 610,
+        occupancyAvgPct: 92,
+        dailyChangeNote: 'Тохижилттой 100.2 м² талбай хэвийн',
+      },
+      {
+        towerId: 'ayud-tower',
+        towerName: 'Ayud Tower',
+        comparisonPriceMlnMnt: 13.5,
+        salePriceMinMlnMnt: 12.5,
+        salePriceMaxMlnMnt: 14.5,
+        leaseAvgPriceMnt: 88000,
+        remainingSaleAreaSqm: 965,
+        remainingLeaseAreaSqm: 267,
+        occupancyAvgPct: 90,
+        dailyChangeNote: '150 м² болон 822.8 м² давхрын санал идэвхтэй',
+      },
+      {
+        towerId: 'new-horizons-tower',
+        towerName: 'New Horizons Tower',
+        comparisonPriceMlnMnt: 13.3,
+        salePriceMinMlnMnt: 12.2,
+        salePriceMaxMlnMnt: 14.2,
+        leaseAvgPriceMnt: 94000,
+        remainingSaleAreaSqm: 450,
+        remainingLeaseAreaSqm: 295,
+        occupancyAvgPct: 95,
+        dailyChangeNote: '145 м² түрээсийн талбай шинэчлэгдсэн',
+      },
+      {
+        towerId: 'r-tower',
+        towerName: 'R Tower',
+        comparisonPriceMlnMnt: 10.9,
+        salePriceMinMlnMnt: 9.8,
+        salePriceMaxMlnMnt: 11.6,
+        leaseAvgPriceMnt: 73000,
+        remainingSaleAreaSqm: 1380,
+        remainingLeaseAreaSqm: 650,
+        occupancyAvgPct: 83,
+        dailyChangeNote: '1–2 давхрын үйлчилгээний талбайн эрэлт өссөн',
+      },
+    ],
+  },
+  {
+    date: '2026-12-02',
+    syncedAt: '2026-12-02 09:00',
+    triggerType: 'Автомат хуваарь',
+    avgSalePriceMlnMnt: 13.4,
+    avgLeasePriceMnt: 91900,
+    totalRemainingSaleSqm: 5950,
+    totalRemainingLeaseSqm: 3080,
+    activeListingsCount: 15,
+    summaryText:
+      '2026-12-02 өдрийн автомат шинэчлэлт: 12-р сарын эхний долоо хоногийн нэгдсэн хяналт. Minister Tower 15.2 сая ₮/м², орон сууц, дулаан зогсоол болон авто захын зарууд шинэчлэгдсэн.',
+    sources: [
+      {
+        title: 'Unegui.mn — Оффис худалдах зарууд',
+        uri: 'https://www.unegui.mn/l-hdlh/l-hdlh-zarna/offis/',
+      },
+    ],
+    towerMetrics: [
+      {
+        towerId: 'minister-tower',
+        towerName: 'Minister Tower',
+        comparisonPriceMlnMnt: 15.2,
+        salePriceMinMlnMnt: 14.5,
+        salePriceMaxMlnMnt: 15.9,
+        leaseAvgPriceMnt: 108000,
+        remainingSaleAreaSqm: 660,
+        remainingLeaseAreaSqm: 330,
+        occupancyAvgPct: 93,
+        dailyChangeNote: '12-р сарын эхний өдрийн үнэ тогтвортой',
+      },
+      {
+        towerId: 'meru-tower',
+        towerName: 'Meru Tower',
+        comparisonPriceMlnMnt: 11.8,
+        salePriceMinMlnMnt: 11.0,
+        salePriceMaxMlnMnt: 12.8,
+        leaseAvgPriceMnt: 85000,
+        remainingSaleAreaSqm: 530,
+        remainingLeaseAreaSqm: 400,
+        occupancyAvgPct: 90,
+        dailyChangeNote: 'Хэвийн',
+      },
+      {
+        towerId: 'icc-tower',
+        towerName: 'ICC Tower',
+        comparisonPriceMlnMnt: 14.8,
+        salePriceMinMlnMnt: 13.8,
+        salePriceMaxMlnMnt: 15.5,
+        leaseAvgPriceMnt: 105000,
+        remainingSaleAreaSqm: 1075,
+        remainingLeaseAreaSqm: 625,
+        occupancyAvgPct: 92,
+        dailyChangeNote: 'Хэвийн',
+      },
+      {
+        towerId: 'ayud-tower',
+        towerName: 'Ayud Tower',
+        comparisonPriceMlnMnt: 13.5,
+        salePriceMinMlnMnt: 12.5,
+        salePriceMaxMlnMnt: 14.5,
+        leaseAvgPriceMnt: 88000,
+        remainingSaleAreaSqm: 980,
+        remainingLeaseAreaSqm: 267,
+        occupancyAvgPct: 89,
+        dailyChangeNote: 'Хэвийн',
+      },
+      {
+        towerId: 'new-horizons-tower',
+        towerName: 'New Horizons Tower',
+        comparisonPriceMlnMnt: 13.2,
+        salePriceMinMlnMnt: 12.2,
+        salePriceMaxMlnMnt: 14.0,
+        leaseAvgPriceMnt: 93000,
+        remainingSaleAreaSqm: 465,
+        remainingLeaseAreaSqm: 305,
+        occupancyAvgPct: 94,
+        dailyChangeNote: 'Хэвийн',
+      },
+      {
+        towerId: 'r-tower',
+        towerName: 'R Tower',
+        comparisonPriceMlnMnt: 10.8,
+        salePriceMinMlnMnt: 9.8,
+        salePriceMaxMlnMnt: 11.5,
+        leaseAvgPriceMnt: 72500,
+        remainingSaleAreaSqm: 1400,
+        remainingLeaseAreaSqm: 670,
+        occupancyAvgPct: 82,
+        dailyChangeNote: 'Хэвийн',
+      },
+    ],
+  },
+  {
     date: '2026-11-04',
     syncedAt: '2026-11-04 09:00',
     triggerType: 'Автомат хуваарь',
@@ -433,6 +621,16 @@ function loadSchedulerState(): SchedulerState {
       const raw = fs.readFileSync(SNAPSHOT_FILE, 'utf-8');
       const parsed = JSON.parse(raw) as SchedulerState;
       if (parsed && Array.isArray(parsed.snapshots) && parsed.snapshots.length > 0) {
+        const existingDates = new Set(parsed.snapshots.map((s) => s.date));
+        const merged = [...parsed.snapshots];
+        DEFAULT_SNAPSHOTS.forEach((def) => {
+          if (!existingDates.has(def.date)) {
+            merged.push(def);
+          }
+        });
+        merged.sort((a, b) => b.date.localeCompare(a.date));
+        parsed.snapshots = merged;
+        saveSchedulerState(parsed);
         return parsed;
       }
     }
@@ -610,13 +808,14 @@ ${districtFilter && districtFilter !== 'Бүх дүүрэг' ? `Дүүргийн
     towerMetrics: baseTowerMetrics,
   };
 
-  // Upsert today's snapshot at the front of the history list
+  // Upsert today's snapshot and keep snapshots sorted descending by date
   const existingIdx = schedulerState.snapshots.findIndex((s) => s.date === todayStr);
   if (existingIdx >= 0) {
     schedulerState.snapshots[existingIdx] = newSnapshot;
   } else {
     schedulerState.snapshots.unshift(newSnapshot);
   }
+  schedulerState.snapshots.sort((a, b) => b.date.localeCompare(a.date));
 
   schedulerState.lastSyncDate = todayStr;
   schedulerState.lastSyncTimestamp = timeStr;
@@ -663,6 +862,7 @@ async function startServer() {
       scheduleTime: schedulerState.scheduleTime,
       lastSyncDate: schedulerState.lastSyncDate,
       lastSyncTimestamp: schedulerState.lastSyncTimestamp,
+      todaySnapshot: schedulerState.snapshots[0] || null,
       snapshots: schedulerState.snapshots,
     });
   });

@@ -254,3 +254,228 @@ export function deduplicateByKeys<T>(
 
   return result;
 }
+
+export interface DailyMetricInput {
+  towerId: string;
+  towerName: string;
+  comparisonPriceMlnMnt: number;
+  salePriceMinMlnMnt: number;
+  salePriceMaxMlnMnt: number;
+  leaseAvgPriceMnt: number;
+  remainingSaleAreaSqm: number;
+  remainingLeaseAreaSqm: number;
+  occupancyAvgPct: number;
+  dailyChangeNote: string;
+}
+
+export interface DailySnapshotInput {
+  date: string;
+  syncedAt: string;
+  triggerType: 'Автомат хуваарь' | 'Гараар шинэчилсэн';
+  avgSalePriceMlnMnt: number;
+  avgLeasePriceMnt: number;
+  totalRemainingSaleSqm: number;
+  totalRemainingLeaseSqm: number;
+  activeListingsCount: number;
+  summaryText: string;
+  sources: Array<{ title: string; uri: string }>;
+  towerMetrics: DailyMetricInput[];
+}
+
+export interface MonthlyTowerAggregation {
+  towerId: string;
+  towerName: string;
+  daysCount: number;
+  avgComparisonPriceMlnMnt: number;
+  minSalePriceMlnMnt: number;
+  maxSalePriceMlnMnt: number;
+  avgLeasePriceMnt: number;
+  latestRemainingSaleAreaSqm: number;
+  latestRemainingLeaseAreaSqm: number;
+  avgOccupancyPct: number;
+  latestNote: string;
+}
+
+export interface MonthlyAggregatedSnapshot<T extends DailySnapshotInput = DailySnapshotInput> {
+  monthKey: string; // YYYY-MM
+  monthLabel: string;
+  daysCount: number;
+  dateRange: string;
+  latestDate: string;
+  avgSalePriceMlnMnt: number;
+  minDailyAvgSaleMlnMnt: number;
+  maxDailyAvgSaleMlnMnt: number;
+  avgLeasePriceMnt: number;
+  latestRemainingSaleSqm: number;
+  latestRemainingLeaseSqm: number;
+  avgActiveListingsCount: number;
+  dailySnapshots: T[];
+  towerMetrics: MonthlyTowerAggregation[];
+}
+
+/**
+ * Extracts YYYY-MM key from any YYYY-MM-DD or YYYY-MM-DD HH:mm string.
+ */
+export function extractMonthKey(dateStr?: string): string {
+  if (!dateStr) return '';
+  const match = dateStr.trim().match(/^(\d{4}-\d{2})/);
+  return match ? match[1] : '';
+}
+
+/**
+ * Formats YYYY-MM as Mongolian month label (e.g. "2026-12" -> "2026 оны 12-р сар").
+ */
+export function formatMongolianMonthLabel(monthKey: string): string {
+  if (monthKey === 'all' || !monthKey) return 'Бүх сар (Нийт)';
+  const match = monthKey.match(/^(\d{4})-(\d{2})$/);
+  if (!match) return monthKey;
+  const year = match[1];
+  const monthNum = Number(match[2]);
+  return `${year} оны ${monthNum}-р сар`;
+}
+
+/**
+ * Exact month filter matching on YYYY-MM-DD strings.
+ */
+export function matchesMonthFilter(dateStr: string | undefined, monthFilter: string): boolean {
+  if (!monthFilter || monthFilter === 'all') return true;
+  const key = extractMonthKey(dateStr);
+  if (!key) return false;
+  return key === monthFilter;
+}
+
+/**
+ * Extracts unique YYYY-MM keys sorted descending (newest month first).
+ */
+export function extractAvailableMonths(dates: Array<string | undefined>): string[] {
+  const set = new Set<string>();
+  dates.forEach((d) => {
+    const key = extractMonthKey(d);
+    if (key) set.add(key);
+  });
+  return Array.from(set).sort((a, b) => b.localeCompare(a));
+}
+
+/**
+ * Aggregates daily market snapshots into monthly summaries ("Сар сараар нь нийлүүлэх").
+ */
+export function aggregateMonthlySnapshots<T extends DailySnapshotInput>(
+  snapshots: T[]
+): MonthlyAggregatedSnapshot<T>[] {
+  const byMonth = new Map<string, T[]>();
+
+  snapshots.forEach((snap) => {
+    const key = extractMonthKey(snap.date);
+    if (!key) return;
+    const list = byMonth.get(key) || [];
+    list.push(snap);
+    byMonth.set(key, list);
+  });
+
+  const sortedMonths = Array.from(byMonth.keys()).sort((a, b) => b.localeCompare(a));
+
+  return sortedMonths.map((monthKey) => {
+    const monthSnaps = [...(byMonth.get(monthKey) || [])].sort((a, b) =>
+      b.date.localeCompare(a.date)
+    );
+    const count = monthSnaps.length || 1;
+    const latest = monthSnaps[0];
+    const earliest = monthSnaps[monthSnaps.length - 1];
+
+    const avgSalePriceMlnMnt = Number(
+      (monthSnaps.reduce((s, d) => s + d.avgSalePriceMlnMnt, 0) / count).toFixed(2)
+    );
+    const minDailyAvgSaleMlnMnt = Number(
+      Math.min(...monthSnaps.map((d) => d.avgSalePriceMlnMnt)).toFixed(2)
+    );
+    const maxDailyAvgSaleMlnMnt = Number(
+      Math.max(...monthSnaps.map((d) => d.avgSalePriceMlnMnt)).toFixed(2)
+    );
+    const avgLeasePriceMnt = Math.round(
+      monthSnaps.reduce((s, d) => s + d.avgLeasePriceMnt, 0) / count
+    );
+    const avgActiveListingsCount = Math.round(
+      monthSnaps.reduce((s, d) => s + d.activeListingsCount, 0) / count
+    );
+
+    // Aggregate per-tower metrics across all days in this month
+    const towerAcc = new Map<
+      string,
+      {
+        towerName: string;
+        compSum: number;
+        leaseSum: number;
+        occSum: number;
+        minSale: number;
+        maxSale: number;
+        latestRemSale: number;
+        latestRemLease: number;
+        latestNote: string;
+        count: number;
+      }
+    >();
+
+    // monthSnaps is sorted descending by date so the first encountered entry for each tower is the latest day
+    monthSnaps.forEach((snap) => {
+      snap.towerMetrics.forEach((tm) => {
+        const existing = towerAcc.get(tm.towerId);
+        if (!existing) {
+          towerAcc.set(tm.towerId, {
+            towerName: tm.towerName,
+            compSum: tm.comparisonPriceMlnMnt,
+            leaseSum: tm.leaseAvgPriceMnt,
+            occSum: tm.occupancyAvgPct,
+            minSale: tm.salePriceMinMlnMnt,
+            maxSale: tm.salePriceMaxMlnMnt,
+            latestRemSale: tm.remainingSaleAreaSqm,
+            latestRemLease: tm.remainingLeaseAreaSqm,
+            latestNote: tm.dailyChangeNote,
+            count: 1,
+          });
+        } else {
+          existing.compSum += tm.comparisonPriceMlnMnt;
+          existing.leaseSum += tm.leaseAvgPriceMnt;
+          existing.occSum += tm.occupancyAvgPct;
+          existing.minSale = Math.min(existing.minSale, tm.salePriceMinMlnMnt);
+          existing.maxSale = Math.max(existing.maxSale, tm.salePriceMaxMlnMnt);
+          existing.count += 1;
+        }
+      });
+    });
+
+    const towerMetrics: MonthlyTowerAggregation[] = Array.from(towerAcc.entries()).map(
+      ([towerId, acc]) => ({
+        towerId,
+        towerName: acc.towerName,
+        daysCount: acc.count,
+        avgComparisonPriceMlnMnt: Number((acc.compSum / acc.count).toFixed(2)),
+        minSalePriceMlnMnt: Number(acc.minSale.toFixed(1)),
+        maxSalePriceMlnMnt: Number(acc.maxSale.toFixed(1)),
+        avgLeasePriceMnt: Math.round(acc.leaseSum / acc.count),
+        latestRemainingSaleAreaSqm: acc.latestRemSale,
+        latestRemainingLeaseAreaSqm: acc.latestRemLease,
+        avgOccupancyPct: Math.round(acc.occSum / acc.count),
+        latestNote: acc.latestNote,
+      })
+    );
+
+    return {
+      monthKey,
+      monthLabel: formatMongolianMonthLabel(monthKey),
+      daysCount: monthSnaps.length,
+      dateRange:
+        earliest.date === latest.date ? latest.date : `${earliest.date} – ${latest.date}`,
+      latestDate: latest.date,
+      avgSalePriceMlnMnt,
+      minDailyAvgSaleMlnMnt,
+      maxDailyAvgSaleMlnMnt,
+      avgLeasePriceMnt,
+      latestRemainingSaleSqm: latest.totalRemainingSaleSqm,
+      latestRemainingLeaseSqm: latest.totalRemainingLeaseSqm,
+      avgActiveListingsCount,
+      dailySnapshots: monthSnaps,
+      towerMetrics,
+    };
+  });
+}
+

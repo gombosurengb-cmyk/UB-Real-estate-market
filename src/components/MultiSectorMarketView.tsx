@@ -28,7 +28,9 @@ import {
 import { SectorGoogleMap, SectorMapPoint } from './SectorGoogleMap';
 import {
   deduplicateByKeys,
+  formatMongolianMonthLabel,
   matchesDistrictAndKhoroo,
+  matchesMonthFilter,
   matchesPaymentFilter,
   scoreExactSearchMatch,
   TransactionFilter,
@@ -38,6 +40,7 @@ interface MultiSectorMarketViewProps {
   sector: 'residential' | 'parking' | 'real-estate' | 'vehicles';
   districtFilter: string;
   khorooFilter: string;
+  monthFilter: string;
   paymentFilter: string;
   searchQuery: string;
   transactionFilter: TransactionFilter;
@@ -60,6 +63,7 @@ export const MultiSectorMarketView: React.FC<MultiSectorMarketViewProps> = ({
   sector,
   districtFilter,
   khorooFilter,
+  monthFilter,
   paymentFilter,
   searchQuery,
   transactionFilter,
@@ -103,6 +107,7 @@ export const MultiSectorMarketView: React.FC<MultiSectorMarketViewProps> = ({
 
     const scored = deduped
       .map((item) => {
+        if (!matchesMonthFilter(item.postedDate, monthFilter)) return null;
         if (!matchesDistrictAndKhoroo(item.district, item.khoroo, districtFilter, khorooFilter)) {
           return null;
         }
@@ -136,6 +141,7 @@ export const MultiSectorMarketView: React.FC<MultiSectorMarketViewProps> = ({
     return scored.map((entry) => entry.item);
   }, [
     residentialListings,
+    monthFilter,
     districtFilter,
     khorooFilter,
     transactionFilter,
@@ -152,6 +158,7 @@ export const MultiSectorMarketView: React.FC<MultiSectorMarketViewProps> = ({
 
     const scored = deduped
       .map((item) => {
+        if (!matchesMonthFilter(item.postedDate, monthFilter)) return null;
         if (!matchesDistrictAndKhoroo(item.district, item.khoroo, districtFilter, khorooFilter)) {
           return null;
         }
@@ -182,6 +189,7 @@ export const MultiSectorMarketView: React.FC<MultiSectorMarketViewProps> = ({
     return scored.map((entry) => entry.item);
   }, [
     parkingListings,
+    monthFilter,
     districtFilter,
     khorooFilter,
     transactionFilter,
@@ -198,6 +206,7 @@ export const MultiSectorMarketView: React.FC<MultiSectorMarketViewProps> = ({
 
     const scored = deduped
       .map((item) => {
+        if (!matchesMonthFilter(item.postedDate, monthFilter)) return null;
         if (!matchesDistrictAndKhoroo(item.district, item.khoroo, districtFilter, khorooFilter)) {
           return null;
         }
@@ -228,6 +237,7 @@ export const MultiSectorMarketView: React.FC<MultiSectorMarketViewProps> = ({
     return scored.map((entry) => entry.item);
   }, [
     realEstateListings,
+    monthFilter,
     districtFilter,
     khorooFilter,
     transactionFilter,
@@ -244,6 +254,7 @@ export const MultiSectorMarketView: React.FC<MultiSectorMarketViewProps> = ({
 
     const scored = deduped
       .map((item) => {
+        if (!matchesMonthFilter(item.postedDate, monthFilter)) return null;
         if (!matchesDistrictAndKhoroo(item.district, item.khoroo, districtFilter, khorooFilter)) {
           return null;
         }
@@ -275,6 +286,7 @@ export const MultiSectorMarketView: React.FC<MultiSectorMarketViewProps> = ({
     return scored.map((entry) => entry.item);
   }, [
     vehicleListings,
+    monthFilter,
     districtFilter,
     khorooFilter,
     transactionFilter,
@@ -644,7 +656,7 @@ export const MultiSectorMarketView: React.FC<MultiSectorMarketViewProps> = ({
               <span>{sectorHeading.kicker}</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono tabular-nums text-amber-400">
-                {districtFilter} / {khorooFilter}
+                {districtFilter} / {khorooFilter} · {formatMongolianMonthLabel(monthFilter)}
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight font-display flex items-center gap-2.5">
@@ -1178,7 +1190,8 @@ export const MultiSectorMarketView: React.FC<MultiSectorMarketViewProps> = ({
           </h3>
           <span className="text-xs text-slate-500">
             Дүүрэг: <strong className="text-slate-800">{districtFilter}</strong> · Хороо:{' '}
-            <strong className="text-slate-800">{khorooFilter}</strong>
+            <strong className="text-slate-800">{khorooFilter}</strong> · Хугацаа:{' '}
+            <strong className="text-slate-800">{formatMongolianMonthLabel(monthFilter)}</strong>
           </span>
         </div>
 
