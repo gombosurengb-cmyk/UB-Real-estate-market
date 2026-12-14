@@ -1,0 +1,8 @@
+{
+  "name": "UB Office Market Intelligence",
+  "description": "Сүхбаатар дүүргийн 1-р хороо болон Улаанбаатар хотын оффисын талбайн худалдах, түрээслэх үнийн өдөр тутмын судалгаа, төлбөрийн нөхцөл, дүүргэлт болон Google Maps харьцуулалтын систем.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
